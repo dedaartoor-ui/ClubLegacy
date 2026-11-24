@@ -70,13 +70,20 @@ export async function lockClub(c: Connection, clubId: string) {
   assert(r.rowCount, 404, "Club not found.");
 }
 export async function assignOnboarding(c: Connection, membershipId: string) {
+  // Never replace a successor's snapshot or their saved checkmarks.
+  const existing = await c.query("SELECT id FROM cl_onboarding WHERE membership_id=$1", [membershipId]);
+  if (existing.rowCount) return;
   const result = await c.query(
     `SELECT h.*, u.name AS author, t.name AS term
      FROM cl_memberships m JOIN cl_terms mt ON mt.id=m.term_id
      JOIN cl_handovers h ON h.club_id=m.club_id AND h.position_id=m.position_id
+     JOIN cl_memberships predecessor ON predecessor.id=h.membership_id
      JOIN cl_terms t ON t.id=h.term_id JOIN cl_users u ON u.id=h.author_id
-     WHERE m.id=$1 AND h.published=true AND t.start_year < mt.start_year
-     ORDER BY t.start_year DESC,h.published_at DESC LIMIT 1`, [membershipId]);
+     WHERE m.id=$1 AND m.status='active' AND h.published=true
+       AND h.membership_id<>m.id
+       AND (t.start_year < mt.start_year
+         OR (h.term_id=m.term_id AND predecessor.created_at < m.created_at))
+     ORDER BY t.start_year DESC,predecessor.created_at DESC,h.published_at DESC,h.id DESC LIMIT 1`, [membershipId]);
   const h = result.rows[0];
   if (!h) return;
   const snapshot = { ...h.content, id: h.id, author: h.author, term: h.term, published: true, canEdit: false };

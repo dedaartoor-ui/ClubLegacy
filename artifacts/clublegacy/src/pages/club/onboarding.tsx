@@ -20,7 +20,7 @@ function MyOnboarding({ ws, openK }: { ws: Workspace; openK: (k: Knowledge) => v
   const [busy, setBusy] = useState<string | null>(null);
   const ob = ws.onboarding;
   if (!ob) {
-    return <EmptyState icon={<ClipboardList />} title="No handover yet" description="No previous handover checklist is available yet. Explore the Knowledge Library to begin learning about your position."
+    return <EmptyState icon={<ClipboardList />} title="No published handover yet" description={"A published checklist from the previous " + ws.me.position + " will appear here automatically. You don't need to prepare your own handover to receive it. Draft checklists remain private until published."}
       action={<Button asChild><Link href={"/clubs/" + ws.club.id + "/library"}>Open the Knowledge Library</Link></Button>} />;
   }
   const done = new Set(ob.completedTaskIds);

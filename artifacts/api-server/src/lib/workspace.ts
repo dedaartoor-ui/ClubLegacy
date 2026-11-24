@@ -1,5 +1,5 @@
 import { GetWorkspaceResponse } from "@workspace/api-zod";
-import { member, transaction, type Connection } from "./access";
+import { assignOnboarding, member, transaction, type Connection } from "./access";
 
 export function publicMember(m: Record<string, any>) {
   return {
@@ -18,7 +18,16 @@ export function clubMembership(c: Record<string, any>, m: Record<string, any>) {
     isAdmin: m.is_admin,
   };
 }
+export async function prepareWorkspace(c: Connection, clubId: string, userId: string) {
+  const me = await member(c, clubId, userId);
+  await assignOnboarding(c, me.id);
+}
+
 export async function loadWorkspace(clubId: string, userId: string) {
+  // Repair missing assignments for already-approved successors, including
+  // handovers published after approval. Keep writes outside the read-only
+  // transaction that builds a consistent workspace snapshot.
+  await transaction(c => prepareWorkspace(c, clubId, userId));
   return transaction(async c => {
     await c.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     return workspaceData(c, clubId, userId);

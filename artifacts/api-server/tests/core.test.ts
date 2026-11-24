@@ -3,7 +3,7 @@ import strict from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import { member, ensurePosition, ensureTerm, type Connection } from "../src/lib/access";
-import { workspaceData } from "../src/lib/workspace";
+import { prepareWorkspace, workspaceData } from "../src/lib/workspace";
 import { knowledgeAction } from "../src/lib/knowledge-actions";
 import { adminAction } from "../src/lib/admin-actions";
 import { proposalAction } from "../src/lib/proposal-actions";
@@ -175,6 +175,66 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
       await adminAction(c, now, { action: "leaveClub" });
       strict.equal((await member(c, club.id, cofinance.user_id)).is_admin, true);
       strict.equal((await c.query("SELECT count(*)::int AS n FROM cl_votes WHERE proposal_id=$1", [proposalId])).rows[0].n, 4);
+    });
+    await t.test("A president joining after publication receives a same-term predecessor's checklist", async () => {
+      const predecessor = await user("Previous President", president.id, newTerm.id);
+      await c.query("UPDATE cl_memberships SET created_at=now()-interval '3 days' WHERE id=$1", [predecessor.id]);
+      const handover = {
+        title: "President transition", published: true,
+        tasks: [{ id: "meet", title: "Meet the committee", description: "Arrange introductions" }],
+      };
+      const id = await knowledgeAction(c, predecessor, { action: "saveHandover", handover });
+      const successor = await user("Next President", president.id, newTerm.id, "pending");
+      const otherSuccessor = await user("Co-President", president.id, newTerm.id, "pending");
+      const currentAdmin = await member(c, club.id, cofinance.user_id);
+      await adminAction(c, currentAdmin, { action: "approveMember", id: successor.id, positionId: president.id, termId: newTerm.id });
+      await adminAction(c, currentAdmin, { action: "approveMember", id: otherSuccessor.id, positionId: president.id, termId: newTerm.id });
+      const active = await member(c, club.id, successor.user_id);
+      const w = await workspaceData(c, club.id, successor.user_id);
+      strict.equal(w.onboarding?.handover.id, id);
+      strict.equal(w.onboarding?.handover.tasks[0]?.id, "meet");
+      await knowledgeAction(c, active, { action: "completeTask", id: w.onboarding!.assignmentId, taskId: "meet", completed: true });
+      await prepareWorkspace(c, club.id, successor.user_id);
+      strict.equal((await workspaceData(c, club.id, successor.user_id)).onboarding?.progress, 100);
+      strict.equal((await workspaceData(c, club.id, otherSuccessor.user_id)).onboarding?.progress, 0);
+      await knowledgeAction(c, active, { action: "completeTask", id: w.onboarding!.assignmentId, taskId: "meet", completed: false });
+      strict.equal((await workspaceData(c, club.id, successor.user_id)).onboarding?.progress, 0);
+      await prepareWorkspace(c, club.id, predecessor.user_id);
+      strict.equal((await workspaceData(c, club.id, predecessor.user_id)).onboarding, undefined);
+    });
+    await t.test("Opening the workspace repairs missing onboarding after publication without leaking drafts or future handovers", async () => {
+      const secretary = await ensurePosition(c, club.id, "Secretary");
+      const predecessor = await user("Previous Secretary", secretary.id, newTerm.id);
+      await c.query("UPDATE cl_memberships SET created_at=now()-interval '3 days' WHERE id=$1", [predecessor.id]);
+      const successor = await user("Next Secretary", secretary.id, newTerm.id);
+      await c.query("UPDATE cl_memberships SET created_at=now()-interval '1 day' WHERE id=$1", [successor.id]);
+      const handover = {
+        title: "Secretary transition", published: false,
+        tasks: [{ id: "minutes", title: "Read meeting minutes", description: "Review the prior meeting" }],
+      };
+      const id = await knowledgeAction(c, predecessor, { action: "saveHandover", handover });
+      const futureTerm = await ensureTerm(c, club.id, "2027-2028");
+      const future = await user("Future Secretary", secretary.id, futureTerm.id);
+      await knowledgeAction(c, future, { action: "saveHandover", handover: { ...handover, published: true } });
+      const laterPeer = await user("Later Secretary", secretary.id, newTerm.id);
+      await knowledgeAction(c, laterPeer, { action: "saveHandover", handover: { ...handover, published: true } });
+      await prepareWorkspace(c, club.id, successor.user_id);
+      strict.equal((await workspaceData(c, club.id, successor.user_id)).onboarding, undefined);
+      await knowledgeAction(c, predecessor, { action: "saveHandover", id, handover: { ...handover, published: true } });
+      await prepareWorkspace(c, club.id, successor.user_id);
+      const repaired = await workspaceData(c, club.id, successor.user_id);
+      strict.equal(repaired.onboarding?.handover.id, id);
+      await knowledgeAction(c, successor, {
+        action: "completeTask", id: repaired.onboarding!.assignmentId, taskId: "minutes", completed: true,
+      });
+      await knowledgeAction(c, predecessor, { action: "saveHandover", id, handover: {
+        title: "Revised for future successors", published: true,
+        tasks: [{ id: "later", title: "Later task", description: "Not part of the current snapshot" }],
+      } });
+      await prepareWorkspace(c, club.id, successor.user_id);
+      const preserved = await workspaceData(c, club.id, successor.user_id);
+      strict.equal(preserved.onboarding?.handover.tasks[0]?.id, "minutes");
+      strict.equal(preserved.onboarding?.progress, 100);
     });
   } finally {
     await c.query("ROLLBACK");

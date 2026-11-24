@@ -1,1 +1,2 @@
 - [Vite dependency cache](vite-dependency-cache.md) — after React patch upgrades, stale prebundles can cause runtime version mismatches despite correct installed versions.
+- [Successor onboarding](onboarding-handover-rules.md) — predecessor checklists belong directly in My Onboarding, including same-term transitions; preserve each successor's checkmarks.
