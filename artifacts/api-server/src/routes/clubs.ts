@@ -29,7 +29,7 @@ router.get("/clubs", async (_req, res): Promise<void> => {
      COALESCE(p.name,m.requested_position) AS position,COALESCE(t.name,m.requested_term) AS term
      FROM cl_memberships m JOIN cl_clubs c ON c.id=m.club_id
      LEFT JOIN cl_positions p ON p.id=m.position_id LEFT JOIN cl_terms t ON t.id=m.term_id
-     WHERE m.user_id=$1 ORDER BY m.created_at DESC`, [res.locals.userId]);
+     WHERE m.user_id=$1 AND m.status<>'inactive' ORDER BY m.created_at DESC`, [res.locals.userId]);
   res.json(ListMyClubsResponse.parse(result.rows.map(r => ({
     id: r.id, name: r.name, university: r.university,
     // Applicants and former members must not learn private club descriptions.

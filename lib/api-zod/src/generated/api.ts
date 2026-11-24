@@ -387,7 +387,7 @@ export const performClubActionBodyDescriptionMax = 4000;
 
 
 export const PerformClubActionBody = zod.object({
-  "action": zod.enum(['saveKnowledge', 'deleteKnowledge', 'saveHandover', 'completeTask', 'createProposal', 'vote', 'closeVoting', 'recordDecision', 'approveMember', 'rejectMember', 'updateMember', 'removeMember', 'transferAdmin', 'leaveClub', 'updateClub', 'savePosition', 'saveTerm']),
+  "action": zod.enum(['saveKnowledge', 'deleteKnowledge', 'saveHandover', 'completeTask', 'createProposal', 'vote', 'closeVoting', 'recordDecision', 'approveMember', 'rejectMember', 'updateMember', 'removeMember', 'transferAdmin', 'leaveClub', 'updateClub', 'savePosition', 'saveTerm', 'cancelJoinRequest', 'deleteClub']),
   "id": zod.string().max(performClubActionBodyIdMax).optional(),
   "knowledge": zod.object({
   "type": zod.enum(['journal', 'guide']),

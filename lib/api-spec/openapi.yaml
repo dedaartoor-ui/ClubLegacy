@@ -351,7 +351,7 @@ components:
       properties:
         action:
           type: string
-          enum: [saveKnowledge, deleteKnowledge, saveHandover, completeTask, createProposal, vote, closeVoting, recordDecision, approveMember, rejectMember, updateMember, removeMember, transferAdmin, leaveClub, updateClub, savePosition, saveTerm]
+          enum: [saveKnowledge, deleteKnowledge, saveHandover, completeTask, createProposal, vote, closeVoting, recordDecision, approveMember, rejectMember, updateMember, removeMember, transferAdmin, leaveClub, updateClub, savePosition, saveTerm, cancelJoinRequest, deleteClub]
         id: { type: string, maxLength: 100 }
         knowledge: { $ref: "#/components/schemas/KnowledgeInput" }
         handover: { $ref: "#/components/schemas/HandoverInput" }

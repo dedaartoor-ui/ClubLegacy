@@ -1,12 +1,26 @@
 import { Link } from "wouter";
-import { ArrowRight, Clock, Plus, Search, XCircle, Archive, Shield } from "lucide-react";
+import { ArrowRight, Clock, Plus, Search, XCircle, Shield } from "lucide-react";
 import { useListMyClubs, type ClubMembership } from "@workspace/api-client-react";
 import { AccountShell } from "@/components/app-shell";
 import { RequireFullName } from "@/components/profile-name";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Pill, TermTag } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/brand";
-import { errorMessage } from "@/lib/club";
+import { errorMessage, useClubAction } from "@/lib/club";
+
+function PendingRequest({ club: c }: { club: ClubMembership }) {
+  const { run, pending } = useClubAction(c.id);
+  return (
+    <div className="surface p-5" data-testid={"card-pending-" + c.id}>
+      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-medium">{c.name}</h3><p className="text-sm text-muted-foreground">{c.university}</p></div><Pill tone="warn"><Clock className="h-3 w-3" /> Pending Approval</Pill></div>
+      <p className="mt-4 text-sm text-muted-foreground">Requested <span className="font-medium text-foreground">{c.position}</span> for <TermTag term={c.term} />. An administrator will review it.</p>
+      <Button variant="outline" size="sm" className="mt-4" disabled={pending} data-testid={"button-withdraw-" + c.membershipId}
+        onClick={() => run({ action: "cancelJoinRequest", id: c.membershipId }, "Join request withdrawn. You can apply again anytime.")}>
+        <XCircle /> {pending ? "Withdrawing..." : "Withdraw request"}
+      </Button>
+    </div>
+  );
+}
 
 function Group({ title, items, render }: { title: string; items: ClubMembership[]; render: (c: ClubMembership) => React.ReactNode }) {
   if (!items.length) return null;
@@ -20,7 +34,7 @@ function Group({ title, items, render }: { title: string; items: ClubMembership[
 
 export default function MyClubs() {
   const q = useListMyClubs({ query: { refetchInterval: 20000 } });
-  const clubs = q.data ?? [];
+  const clubs = (q.data ?? []).filter((c) => c.status !== "inactive");
   const by = (s: string) => clubs.filter((c) => c.status === s);
   const actions = (
     <>
@@ -67,21 +81,12 @@ export default function MyClubs() {
             </Link>
           )} />
           <Group title="Pending approval" items={by("pending")} render={(c) => (
-            <div key={c.membershipId} className="surface p-5" data-testid={"card-pending-" + c.id}>
-              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-medium">{c.name}</h3><p className="text-sm text-muted-foreground">{c.university}</p></div><Pill tone="warn"><Clock className="h-3 w-3" /> Pending Approval</Pill></div>
-              <p className="mt-4 text-sm text-muted-foreground">Requested <span className="font-medium text-foreground">{c.position}</span> for <TermTag term={c.term} />. An administrator will review it.</p>
-            </div>
+            <PendingRequest key={c.membershipId} club={c} />
           )} />
           <Group title="Not approved" items={by("rejected")} render={(c) => (
             <div key={c.membershipId} className="surface p-5" data-testid={"card-rejected-" + c.id}>
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-medium">{c.name}</h3><p className="text-sm text-muted-foreground">{c.university}</p></div><Pill tone="danger"><XCircle className="h-3 w-3" /> Rejected</Pill></div>
               <p className="mt-4 text-sm text-muted-foreground">Your request for {c.position} ({c.term}) was not approved. You have no access to this club's private information.</p>
-            </div>
-          )} />
-          <Group title="Former" items={by("inactive")} render={(c) => (
-            <div key={c.membershipId} className="surface p-5 opacity-80" data-testid={"card-former-" + c.id}>
-              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-lg font-medium">{c.name}</h3><p className="text-sm text-muted-foreground">{c.university}</p></div><Pill tone="muted"><Archive className="h-3 w-3" /> Former</Pill></div>
-              <p className="mt-4 text-sm text-muted-foreground">Your knowledge from {c.position} ({c.term}) remains with the club.</p>
             </div>
           )} />
           {!by("active").length && <EmptyState title="No active workspaces yet" description="Once an administrator approves a request, the club appears here." action={actions} />}

@@ -7,6 +7,7 @@ import { prepareWorkspace, workspaceData } from "../src/lib/workspace";
 import { knowledgeAction } from "../src/lib/knowledge-actions";
 import { adminAction } from "../src/lib/admin-actions";
 import { proposalAction } from "../src/lib/proposal-actions";
+import { deleteClub, withdrawJoinRequest } from "../src/lib/club-lifecycle";
 
 // Integration tests use real PostgreSQL and production service functions.
 // Every fixture and mutation is rolled back; no sign-in bypass is installed.
@@ -235,6 +236,47 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
       const preserved = await workspaceData(c, club.id, successor.user_id);
       strict.equal(preserved.onboarding?.handover.tasks[0]?.id, "minutes");
       strict.equal(preserved.onboarding?.progress, 100);
+    });
+    await t.test("Applicants can withdraw only their own pending request and apply again", async () => {
+      const applicant = await user("Withdraw Applicant", finance.id, newTerm.id, "pending");
+      await denied(c, () => withdrawJoinRequest(c, club.id, marketer.user_id, applicant.id), 404);
+      await denied(c, () => withdrawJoinRequest(c, otherClub.id, applicant.user_id, applicant.id), 404);
+      await denied(c, () => withdrawJoinRequest(c, club.id, marketer.user_id, marketer.id), 409);
+      await denied(c, () => withdrawJoinRequest(c, club.id, rejected.user_id, rejected.id), 409);
+      strict.equal(await withdrawJoinRequest(c, club.id, applicant.user_id, applicant.id), applicant.id);
+      strict.equal((await c.query("SELECT id FROM cl_memberships WHERE id=$1", [applicant.id])).rowCount, 0);
+      const reapplied = (await c.query(
+        `INSERT INTO cl_memberships(club_id,user_id,requested_position,requested_term)
+         VALUES($1,$2,'VP Finance','2026–2027') RETURNING id`,
+        [club.id, applicant.user_id],
+      )).rows[0];
+      strict.notEqual(reapplied.id, applicant.id);
+      await withdrawJoinRequest(c, club.id, applicant.user_id, reapplied.id);
+    });
+    await t.test("Former members are hidden from the current team without erasing historical knowledge", async () => {
+      const w = await workspaceData(c, club.id, cofinance.user_id);
+      strict.equal(w.members.some(m => m.status === "inactive"), false);
+      strict.equal((await c.query("SELECT id FROM cl_memberships WHERE id=$1 AND status='inactive'", [outgoing.id])).rowCount, 1);
+      strict.equal(w.knowledge.some(k => k.id === journalId && k.historical), true);
+    });
+    await t.test("Only an admin with exact name confirmation can delete one club and all of its related data", async () => {
+      const currentAdmin = await member(c, club.id, cofinance.user_id);
+      const nonAdmin = await member(c, club.id, marketer.user_id);
+      await denied(c, () => deleteClub(c, nonAdmin, club.name), 403);
+      await denied(c, () => deleteClub(c, currentAdmin, ""), 400);
+      await denied(c, () => deleteClub(c, currentAdmin, "Wrong club"), 400);
+      strict.equal((await c.query("SELECT id FROM cl_clubs WHERE id=$1", [club.id])).rowCount, 1);
+      const proposalIds = (await c.query("SELECT id FROM cl_proposals WHERE club_id=$1", [club.id])).rows.map(p => p.id);
+      strict.equal(await deleteClub(c, currentAdmin, club.name), club.id);
+      for (const table of ["cl_memberships", "cl_positions", "cl_terms", "cl_knowledge", "cl_handovers", "cl_onboarding", "cl_proposals"]) {
+        strict.equal((await c.query(`SELECT id FROM ${table} WHERE club_id=$1`, [club.id])).rowCount, 0, table);
+      }
+      for (const table of ["cl_votes", "cl_eligibility", "cl_decisions"]) {
+        strict.equal((await c.query(`SELECT id FROM ${table} WHERE proposal_id=ANY($1::uuid[])`, [proposalIds])).rowCount, 0, table);
+      }
+      strict.equal((await c.query("SELECT id FROM cl_clubs WHERE id=$1", [club.id])).rowCount, 0);
+      strict.equal((await c.query("SELECT id FROM cl_clubs WHERE id=$1", [otherClub.id])).rowCount, 1);
+      strict.equal((await c.query("SELECT id FROM cl_users WHERE id=$1", [cofinance.user_id])).rowCount, 1);
     });
   } finally {
     await c.query("ROLLBACK");

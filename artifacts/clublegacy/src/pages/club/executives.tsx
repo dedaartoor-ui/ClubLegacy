@@ -13,7 +13,6 @@ import { initials, useClubAction } from "@/lib/club";
 function Executives({ ws }: { ws: Workspace }) {
   const { run, pending } = useClubAction(ws.club.id);
   const active = ws.members.filter((m) => m.status === "active").sort((a, b) => a.position.localeCompare(b.position));
-  const former = ws.members.filter((m) => m.status === "inactive");
   const [edit, setEdit] = useState<Member | null>(null);
   const [pos, setPos] = useState("");
   const [term, setTerm] = useState("");
@@ -40,11 +39,6 @@ function Executives({ ws }: { ws: Workspace }) {
             </div>
           ))}
         </div>
-      )}
-      {!!former.length && (
-        <section className="mt-10"><div className="eyebrow mb-3">Former executives</div>
-          <div className="surface divide-y">{former.map((m) => <div key={m.id} className="flex flex-wrap items-center gap-3 p-4 text-sm"><span className="font-medium">{m.name}</span><span className="flex-1" /><span>{m.position}</span><TermTag term={m.term} /><Pill tone="muted">Former</Pill></div>)}</div>
-        </section>
       )}
       <Dialog open={!!edit} onOpenChange={(o) => !o && !pending && setEdit(null)}>
         <DialogContent className="rounded-2xl">

@@ -27,4 +27,6 @@ export const ClubActionAction = {
   updateClub: 'updateClub',
   savePosition: 'savePosition',
   saveTerm: 'saveTerm',
+  cancelJoinRequest: 'cancelJoinRequest',
+  deleteClub: 'deleteClub',
 } as const;

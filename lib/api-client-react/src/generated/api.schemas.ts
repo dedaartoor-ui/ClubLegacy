@@ -304,6 +304,8 @@ export const ClubActionAction = {
   updateClub: 'updateClub',
   savePosition: 'savePosition',
   saveTerm: 'saveTerm',
+  cancelJoinRequest: 'cancelJoinRequest',
+  deleteClub: 'deleteClub',
 } as const;
 
 export type ClubActionChoice = typeof ClubActionChoice[keyof typeof ClubActionChoice];

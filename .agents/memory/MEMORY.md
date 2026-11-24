@@ -1,2 +1,3 @@
 - [Vite dependency cache](vite-dependency-cache.md) — after React patch upgrades, stale prebundles can cause runtime version mismatches despite correct installed versions.
 - [Successor onboarding](onboarding-handover-rules.md) — predecessor checklists belong directly in My Onboarding, including same-term transitions; preserve each successor's checkmarks.
+- [Former membership visibility](former-membership-visibility.md) — do not show former-club or former-member listings; this does not erase historical journals and handovers.

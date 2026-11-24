@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LogOut, Plus } from "lucide-react";
+import { LogOut, Plus, Trash2 } from "lucide-react";
 import type { NamedRecord, Workspace } from "@workspace/api-client-react";
 import { ClubRoute } from "@/components/club-route";
 import { Confirm, FieldError, PageHeader, Pill, TermTag } from "@/components/kit";
@@ -86,6 +86,33 @@ function Terms({ ws }: { ws: Workspace }) {
   );
 }
 
+function DeleteClub({ ws }: { ws: Workspace }) {
+  const { run, pending } = useClubAction(ws.club.id);
+  const [, navigate] = useLocation();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const warning = "This permanently deletes the club for everyone, including all memberships, join requests, journals, guides, handovers, onboarding progress, proposals and votes. This cannot be undone. User accounts and other clubs will not be deleted.";
+  const changeOpen = (next: boolean) => { setOpen(next); if (!next) setName(""); };
+  return (
+    <section className="surface border-destructive/30 p-6">
+      <h2 className="text-xl font-medium">Delete club</h2>
+      <p className="mb-4 mt-1 text-sm text-muted-foreground">{warning}</p>
+      <Button variant="destructive" onClick={() => changeOpen(true)} data-testid="button-delete-club"><Trash2 /> Delete Club</Button>
+      <Confirm open={open} onOpenChange={changeOpen} destructive title={"Permanently delete " + ws.club.name + "?"} confirmLabel="Permanently delete club"
+        description={warning} confirmDisabled={pending || name !== ws.club.name}
+        onConfirm={async () => {
+          if (name !== ws.club.name) return;
+          if (await run({ action: "deleteClub", name }, "Club permanently deleted")) { changeOpen(false); navigate("/clubs"); }
+        }}>
+        <div>
+          <Label htmlFor="delete-club-name">Type {ws.club.name} to confirm</Label>
+          <Input id="delete-club-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" className="mt-2" data-testid="input-delete-club-name" />
+        </div>
+      </Confirm>
+    </section>
+  );
+}
+
 function Settings({ ws }: { ws: Workspace }) {
   const { run } = useClubAction(ws.club.id);
   const [leaving, setLeaving] = useState(false);
@@ -101,6 +128,7 @@ function Settings({ ws }: { ws: Workspace }) {
           <h2 className="mb-4 text-xl font-medium">Your membership</h2>
           <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-semibold">{ws.me.position}</span><TermTag term={ws.me.term} />{ws.club.isAdmin && <Pill tone="accent">Administrator</Pill>}</div>
         </section>
+        {ws.club.isAdmin && <DeleteClub ws={ws} />}
         {ws.club.isAdmin && <div className="grid gap-6 lg:grid-cols-2"><Positions ws={ws} /><Terms ws={ws} /></div>}
         <section className="surface border-destructive/30 p-6">
           <h2 className="text-xl font-medium">Leave club</h2>

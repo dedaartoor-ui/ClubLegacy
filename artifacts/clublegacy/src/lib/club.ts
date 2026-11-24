@@ -4,6 +4,7 @@ import {
   usePerformClubAction,
   getGetWorkspaceQueryKey,
   getListMyClubsQueryKey,
+  getSearchClubsQueryKey,
   type ClubAction,
   type ProposalStatus,
 } from "@workspace/api-client-react";
@@ -32,9 +33,15 @@ export function useClubAction(clubId: string) {
   const run = async (data: ClubAction, success?: string) => {
     try {
       const res = await m.mutateAsync({ clubId, data });
+      if (data.action === "deleteClub") {
+        const queryKey = getGetWorkspaceQueryKey(clubId);
+        await qc.cancelQueries({ queryKey });
+        qc.removeQueries({ queryKey });
+      }
       await Promise.all([
-        qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey(clubId) }),
+        ...(data.action === "deleteClub" ? [] : [qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey(clubId) })]),
         qc.invalidateQueries({ queryKey: getListMyClubsQueryKey() }),
+        ...(data.action === "deleteClub" ? [qc.invalidateQueries({ queryKey: getSearchClubsQueryKey() })] : []),
       ]);
       if (success) toast({ title: success });
       return res;

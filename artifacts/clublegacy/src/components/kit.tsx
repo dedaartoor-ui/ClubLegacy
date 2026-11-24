@@ -95,9 +95,9 @@ export function PageSkeleton() {
   );
 }
 
-export function Confirm({ open, onOpenChange, title, description, confirmLabel, destructive, onConfirm, children }: {
+export function Confirm({ open, onOpenChange, title, description, confirmLabel, destructive, onConfirm, children, confirmDisabled }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; description: ReactNode; confirmLabel: string; destructive?: boolean;
-  onConfirm: () => Promise<unknown> | unknown; children?: ReactNode;
+  onConfirm: () => Promise<unknown> | unknown; children?: ReactNode; confirmDisabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -112,7 +112,7 @@ export function Confirm({ open, onOpenChange, title, description, confirmLabel, 
           <AlertDialogCancel disabled={busy} data-testid="button-confirm-cancel">Cancel</AlertDialogCancel>
           <Button
             variant={destructive ? "destructive" : "default"}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             data-testid="button-confirm"
             onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}
           >

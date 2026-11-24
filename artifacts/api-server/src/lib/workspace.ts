@@ -93,7 +93,7 @@ export async function workspaceData(c: Connection, clubId: string, userId: strin
       `SELECT m.*,u.name,u.email,p.name AS position,t.name AS term
        FROM cl_memberships m JOIN cl_users u ON u.id=m.user_id
        LEFT JOIN cl_positions p ON p.id=m.position_id LEFT JOIN cl_terms t ON t.id=m.term_id
-       WHERE m.club_id=$1 ORDER BY m.created_at DESC`, [clubId])).rows.map(publicMember) : [];
+       WHERE m.club_id=$1 AND m.status<>'inactive' ORDER BY m.created_at DESC`, [clubId])).rows.map(publicMember) : [];
     return GetWorkspaceResponse.parse({
       club: clubMembership(club, me), me: publicMember({ ...me, ...profile }), positions, terms,
       knowledge, handovers, onboarding, proposals, members,
