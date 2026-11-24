@@ -127,6 +127,22 @@ function Protected({ children }: { children: ReactNode }) {
 
 const guard = (C: () => ReactNode) => () => <Protected><C /></Protected>;
 
+// Component identities must survive provider updates; recreating wrappers
+// during render remounts pages and discards focused inputs and form drafts.
+const protectedPages = {
+  clubs: guard(MyClubs),
+  create: guard(CreateClub),
+  join: guard(JoinClub),
+  dashboard: guard(DashboardPage),
+  journals: guard(JournalsPage),
+  library: guard(LibraryPage),
+  onboarding: guard(OnboardingPage),
+  improvements: guard(ImprovementsPage),
+  settings: guard(SettingsPage),
+  requests: guard(RequestsPage),
+  executives: guard(ExecutivesPage),
+};
+
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   useEffect(() => {
@@ -168,17 +184,17 @@ function ClerkProviderWithRoutes() {
               <Route path="/" component={HomeRedirect} />
               <Route path="/sign-in/*?" component={SignInPage} />
               <Route path="/sign-up/*?" component={SignUpPage} />
-              <Route path="/clubs" component={guard(MyClubs)} />
-              <Route path="/clubs/new" component={guard(CreateClub)} />
-              <Route path="/clubs/join" component={guard(JoinClub)} />
-              <Route path="/clubs/:clubId" component={guard(DashboardPage)} />
-              <Route path="/clubs/:clubId/journals" component={guard(JournalsPage)} />
-              <Route path="/clubs/:clubId/library" component={guard(LibraryPage)} />
-              <Route path="/clubs/:clubId/onboarding" component={guard(OnboardingPage)} />
-              <Route path="/clubs/:clubId/improvements" component={guard(ImprovementsPage)} />
-              <Route path="/clubs/:clubId/settings" component={guard(SettingsPage)} />
-              <Route path="/clubs/:clubId/requests" component={guard(RequestsPage)} />
-              <Route path="/clubs/:clubId/executives" component={guard(ExecutivesPage)} />
+              <Route path="/clubs" component={protectedPages.clubs} />
+              <Route path="/clubs/new" component={protectedPages.create} />
+              <Route path="/clubs/join" component={protectedPages.join} />
+              <Route path="/clubs/:clubId" component={protectedPages.dashboard} />
+              <Route path="/clubs/:clubId/journals" component={protectedPages.journals} />
+              <Route path="/clubs/:clubId/library" component={protectedPages.library} />
+              <Route path="/clubs/:clubId/onboarding" component={protectedPages.onboarding} />
+              <Route path="/clubs/:clubId/improvements" component={protectedPages.improvements} />
+              <Route path="/clubs/:clubId/settings" component={protectedPages.settings} />
+              <Route path="/clubs/:clubId/requests" component={protectedPages.requests} />
+              <Route path="/clubs/:clubId/executives" component={protectedPages.executives} />
               <Route component={NotFound} />
             </Switch>
           </RoutedErrorBoundary>

@@ -18,12 +18,20 @@ export default function CreateClub() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const create = useCreateClub();
-  const [f, setF] = useState({ name: "", university: "", description: "", position: "President", term: defaultTerm() });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Let the browser own typing, autofill and composition. Read a single
+    // snapshot on submit rather than rewriting input values on every keystroke.
+    const data = new FormData(e.currentTarget);
+    const f = {
+      name: String(data.get("name") ?? ""),
+      university: String(data.get("university") ?? ""),
+      description: String(data.get("description") ?? ""),
+      position: String(data.get("position") ?? ""),
+      term: String(data.get("term") ?? ""),
+    };
     const er: Record<string, string> = {};
     if (!f.name.trim()) er.name = "Club name is required.";
     if (!f.university.trim()) er.university = "University is required.";
@@ -47,11 +55,11 @@ export default function CreateClub() {
       <Link href="/clubs" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> My Clubs</Link>
       <PageHeader eyebrow="Create a Club" title="Start your club's record" description="You'll become the club administrator. The workspace is private: others can only find its name and university, and must be approved to enter." />
       <form onSubmit={submit} className="surface grid gap-6 p-6 md:grid-cols-2 md:p-8" noValidate>
-        <div className="md:col-span-2"><Label htmlFor="name">Club name</Label><Input id="name" className="mt-1.5" value={f.name} onChange={set("name")} maxLength={150} placeholder="Undergraduate Finance Society" data-testid="input-club-name" /><FieldError>{errors.name}</FieldError></div>
-        <div className="md:col-span-2"><Label htmlFor="uni">University</Label><Input id="uni" className="mt-1.5" value={f.university} onChange={set("university")} maxLength={150} placeholder="University of Calgary" data-testid="input-university" /><FieldError>{errors.university}</FieldError></div>
-        <div className="md:col-span-2"><Label htmlFor="desc">Description <span className="text-muted-foreground">(optional)</span></Label><Textarea id="desc" className="mt-1.5" rows={3} value={f.description} onChange={set("description")} maxLength={4000} placeholder="What your club does and who it's for." data-testid="input-description" /></div>
-        <div><Label htmlFor="pos">Your executive position</Label><Input id="pos" list="pos-sugg" className="mt-1.5" value={f.position} onChange={set("position")} maxLength={100} data-testid="input-position" /><datalist id="pos-sugg">{POSITION_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist><FieldError>{errors.position}</FieldError></div>
-        <div><Label htmlFor="term">Current executive term</Label><Input id="term" className="mt-1.5 font-mono" value={f.term} onChange={set("term")} placeholder="2026–2027" data-testid="input-term" /><FieldError>{errors.term}</FieldError><p className="mt-1.5 text-xs text-muted-foreground">Format YYYY–YYYY.</p></div>
+        <div className="md:col-span-2"><Label htmlFor="name">Club name</Label><Input id="name" name="name" className="mt-1.5" maxLength={150} placeholder="Undergraduate Finance Society" data-testid="input-club-name" /><FieldError>{errors.name}</FieldError></div>
+        <div className="md:col-span-2"><Label htmlFor="uni">University</Label><Input id="uni" name="university" className="mt-1.5" maxLength={150} placeholder="University of Calgary" data-testid="input-university" /><FieldError>{errors.university}</FieldError></div>
+        <div className="md:col-span-2"><Label htmlFor="desc">Description <span className="text-muted-foreground">(optional)</span></Label><Textarea id="desc" name="description" className="mt-1.5" rows={3} maxLength={4000} placeholder="What your club does and who it's for." data-testid="input-description" /></div>
+        <div><Label htmlFor="pos">Your executive position</Label><Input id="pos" name="position" list="pos-sugg" className="mt-1.5" defaultValue="President" maxLength={100} data-testid="input-position" /><datalist id="pos-sugg">{POSITION_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist><FieldError>{errors.position}</FieldError></div>
+        <div><Label htmlFor="term">Current executive term</Label><Input id="term" name="term" className="mt-1.5 font-mono" defaultValue={defaultTerm()} placeholder="2026–2027" data-testid="input-term" /><FieldError>{errors.term}</FieldError><p className="mt-1.5 text-xs text-muted-foreground">Format YYYY–YYYY.</p></div>
         <div className="flex justify-end gap-2 border-t pt-6 md:col-span-2">
           <Button asChild variant="ghost"><Link href="/clubs">Cancel</Link></Button>
           <Button type="submit" disabled={create.isPending} data-testid="button-submit-club">{create.isPending ? "Creating..." : "Create club"}</Button>
