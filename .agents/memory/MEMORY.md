@@ -1,0 +1,1 @@
+- [Vite dependency cache](vite-dependency-cache.md) — after React patch upgrades, stale prebundles can cause runtime version mismatches despite correct installed versions.

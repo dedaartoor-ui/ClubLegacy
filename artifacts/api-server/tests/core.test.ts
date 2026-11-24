@@ -1,0 +1,193 @@
+import { test } from "node:test";
+import strict from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { pool } from "@workspace/db";
+import { member, ensurePosition, ensureTerm, type Connection } from "../src/lib/access";
+import { workspaceData } from "../src/lib/workspace";
+import { knowledgeAction } from "../src/lib/knowledge-actions";
+import { adminAction } from "../src/lib/admin-actions";
+import { proposalAction } from "../src/lib/proposal-actions";
+
+// Integration tests use real PostgreSQL and production service functions.
+// Every fixture and mutation is rolled back; no sign-in bypass is installed.
+test("ClubLegacy requirements: permissions, history, handover, onboarding, voting, administration", async t => {
+  const c = await pool.connect();
+  await c.query("BEGIN");
+  try {
+    const club = (await c.query("INSERT INTO cl_clubs(name,university) VALUES('Test club','Test University') RETURNING *")).rows[0];
+    const otherClub = (await c.query("INSERT INTO cl_clubs(name,university) VALUES('Other club','Other University') RETURNING *")).rows[0];
+    const finance = await ensurePosition(c, club.id, "VP Finance");
+    const president = await ensurePosition(c, club.id, "President");
+    const marketing = await ensurePosition(c, club.id, "VP Marketing");
+    const oldTerm = await ensureTerm(c, club.id, "2025-2026");
+    const newTerm = await ensureTerm(c, club.id, "2026-2027");
+    async function user(name: string, position: string, term: string, status = "active", isAdmin = false) {
+      const uid = `test_${randomUUID()}`;
+      await c.query("INSERT INTO cl_users(id,name,email) VALUES($1,$2,$3)", [uid, name, `${uid}@example.invalid`]);
+      const m = (await c.query(
+        `INSERT INTO cl_memberships(club_id,user_id,position_id,term_id,requested_position,requested_term,status,is_admin)
+         VALUES($1,$2,$3,$4,'VP Finance','2026–2027',$5,$6) RETURNING *`,
+        [club.id, uid, position, term, status, isAdmin])).rows[0];
+      return m;
+    }
+    const administrator = await user("Administrator", president.id, newTerm.id, "active", true);
+    const outgoing = await user("Outgoing Finance", finance.id, oldTerm.id);
+    const incoming = await user("Incoming Finance", finance.id, newTerm.id, "pending");
+    const cofinance = await user("Co-Finance", finance.id, newTerm.id, "pending");
+    const marketer = await user("Marketing", marketing.id, newTerm.id);
+    const rejected = await user("Rejected", finance.id, newTerm.id, "pending");
+    const journal = {
+      type: "journal" as const, title: "Collect receipts promptly", category: "Mistake",
+      happened: "Late submissions", learned: "Set expectations", advice: "Collect within 48 hours",
+    };
+    let journalId = "", guideId = "", handoverId = "";
+    await t.test("Pending users and cross-club users cannot access private workspaces", async () => {
+      await denied(c, () => workspaceData(c, club.id, incoming.user_id), 403);
+      await denied(c, () => workspaceData(c, otherClub.id, administrator.user_id), 403);
+      await denied(c, () => c.query(
+        "INSERT INTO cl_memberships(club_id,user_id,requested_position,requested_term) VALUES($1,$2,'Finance','2026–2027')",
+        [club.id, incoming.user_id]), "23505");
+    });
+    await t.test("Journals and guides persist, update, and keep ordered steps", async () => {
+      journalId = (await knowledgeAction(c, outgoing, { action: "saveKnowledge", knowledge: journal }))!;
+      guideId = (await knowledgeAction(c, outgoing, { action: "saveKnowledge", knowledge: {
+        type: "guide", title: "Funding application", category: "Funding", purpose: "Apply successfully",
+        steps: ["Confirm eligibility", "Submit the application"], links: ["https://example.org/funding"],
+      } }))!;
+      await knowledgeAction(c, outgoing, { action: "saveKnowledge", id: guideId, knowledge: {
+        type: "guide", title: "Funding application", category: "Funding", purpose: "Apply successfully",
+        steps: ["Confirm eligibility", "Gather documents", "Submit the application"],
+      } });
+      const saved = (await c.query("SELECT content FROM cl_knowledge WHERE id=$1", [guideId])).rows[0].content;
+      strict.equal(saved.steps[1], "Gather documents");
+      const temporary = (await knowledgeAction(c, outgoing, { action: "saveKnowledge", knowledge: { ...journal, title: "Temporary" } }))!;
+      await knowledgeAction(c, outgoing, { action: "deleteKnowledge", id: temporary });
+      strict.equal((await c.query("SELECT id FROM cl_knowledge WHERE id=$1", [temporary])).rowCount, 0);
+    });
+    await t.test("Administrators cannot browse or edit unrelated role knowledge", async () => {
+      const w = await workspaceData(c, club.id, administrator.user_id);
+      strict.equal(w.knowledge.length, 0);
+      await denied(c, () => knowledgeAction(c, administrator, { action: "saveKnowledge", id: journalId, knowledge: journal }), 403);
+      const mw = await workspaceData(c, club.id, marketer.user_id);
+      strict.equal(mw.knowledge.length, 0);
+    });
+    await t.test("Outgoing executive creates a draft and publishes a role-linked handover", async () => {
+      handoverId = (await knowledgeAction(c, outgoing, { action: "saveHandover", handover: {
+        title: "Finance handover", published: false,
+        tasks: [{ id: "learn", title: "Read the learning", description: "Understand receipts", knowledgeId: journalId }],
+      } }))!;
+      await knowledgeAction(c, outgoing, { action: "saveHandover", id: handoverId, handover: {
+        title: "Finance handover", published: true,
+        tasks: [
+          { id: "learn", title: "Read the learning", description: "Understand receipts", knowledgeId: journalId },
+          { id: "guide", title: "Read the guide", description: "Understand funding", knowledgeId: guideId },
+        ],
+      } });
+    });
+    await t.test("Approval selects the preceding handover and rejection grants no access", async () => {
+      await adminAction(c, administrator, { action: "approveMember", id: incoming.id });
+      await adminAction(c, administrator, { action: "approveMember", id: cofinance.id });
+      await adminAction(c, administrator, { action: "rejectMember", id: rejected.id });
+      const w = await workspaceData(c, club.id, incoming.user_id);
+      strict.equal(w.onboarding?.handover.id, handoverId);
+      strict.equal(w.knowledge.length, 2);
+      strict.equal(w.knowledge.every(k => k.historical && !k.canEdit), true);
+      await denied(c, () => member(c, club.id, rejected.user_id), 403);
+    });
+    await t.test("Progress is per executive and preserved when a handover is revised", async () => {
+      const w = await workspaceData(c, club.id, incoming.user_id);
+      await knowledgeAction(c, incoming, { action: "completeTask", id: w.onboarding!.assignmentId, taskId: "learn", completed: true });
+      strict.equal((await workspaceData(c, club.id, incoming.user_id)).onboarding?.progress, 50);
+      strict.equal((await workspaceData(c, club.id, cofinance.user_id)).onboarding?.progress, 0);
+      await denied(c, () => knowledgeAction(c, cofinance, {
+        action: "completeTask", id: w.onboarding!.assignmentId, taskId: "guide", completed: true,
+      }), 404);
+      await knowledgeAction(c, outgoing, { action: "saveHandover", id: handoverId, handover: {
+        title: "Finance handover revised", published: true,
+        tasks: [{ id: "new-task", title: "New task", description: "Future successors only" }],
+      } });
+      const after = await workspaceData(c, club.id, incoming.user_id);
+      strict.equal(after.onboarding!.handover.tasks.length, 2);
+      strict.equal(after.onboarding!.progress, 50);
+    });
+    await t.test("Leaving revokes access but preserves knowledge, handovers and completed progress", async () => {
+      await adminAction(c, outgoing, { action: "leaveClub" });
+      await denied(c, () => member(c, club.id, outgoing.user_id), 403);
+      const w = await workspaceData(c, club.id, incoming.user_id);
+      strict.equal(w.knowledge.length, 2);
+      strict.equal(w.knowledge.every(k => !k.canEdit), true);
+      strict.equal(w.onboarding?.progress, 50);
+      await denied(c, () => knowledgeAction(c, incoming, { action: "deleteKnowledge", id: journalId }), 403);
+    });
+    let proposalId = "";
+    await t.test("Proposals snapshot eligible users and prevent duplicate and late-joiner votes", async () => {
+      proposalId = (await proposalAction(c, incoming, { action: "createProposal", proposal: {
+        title: "Improve receipts", currentPractice: "Spreadsheets", reason: "Missing receipts",
+        replacement: "A submission form", benefits: "Consistent records",
+      } }))!;
+      await proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "support" });
+      await denied(c, () => proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "oppose" }), "23505");
+      const late = await user("Late Executive", finance.id, newTerm.id);
+      await denied(c, () => proposalAction(c, late, { action: "vote", id: proposalId, choice: "support" }), 403);
+      const outsider = { ...late, club_id: otherClub.id };
+      await denied(c, () => proposalAction(c, outsider, { action: "vote", id: proposalId, choice: "support" }), 404);
+    });
+    await t.test("Abstentions count as participation and all votes close the proposal automatically", async () => {
+      await proposalAction(c, administrator, { action: "vote", id: proposalId, choice: "support" });
+      await proposalAction(c, cofinance, { action: "vote", id: proposalId, choice: "abstain" });
+      await proposalAction(c, marketer, { action: "vote", id: proposalId, choice: "oppose" });
+      strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [proposalId])).rows[0].status, "supported");
+      await denied(c, () => proposalAction(c, administrator, { action: "vote", id: proposalId, choice: "support" }), 409);
+      await proposalAction(c, administrator, { action: "recordDecision", id: proposalId, decision: "implemented", notes: "Adopted by the club", implementationDate: "2026-11-23" });
+      strict.equal((await c.query("SELECT count(*)::int AS n FROM cl_decisions WHERE proposal_id=$1", [proposalId])).rows[0].n, 1);
+    });
+    await t.test("Admin closure supports ties and results do not alter procedures", async () => {
+      const id = (await proposalAction(c, administrator, { action: "createProposal", proposal: {
+        title: "A tie", currentPractice: "Current", reason: "Reason", replacement: "New", benefits: "Benefits",
+      } }))!;
+      await proposalAction(c, incoming, { action: "vote", id, choice: "abstain" });
+      await proposalAction(c, administrator, { action: "closeVoting", id });
+      strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [id])).rows[0].status, "tied");
+      await denied(c, () => proposalAction(c, administrator, { action: "recordDecision", id, decision: "implemented" }), 409);
+      const opposed = (await proposalAction(c, administrator, { action: "createProposal", proposal: {
+        title: "An opposed proposal", currentPractice: "Current", reason: "Reason", replacement: "New", benefits: "Benefits",
+      } }))!;
+      await proposalAction(c, incoming, { action: "vote", id: opposed, choice: "oppose" });
+      await proposalAction(c, administrator, { action: "closeVoting", id: opposed });
+      strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [opposed])).rows[0].status, "opposed");
+    });
+    await t.test("Reassignments archive old authoring rights and freeze original position and term", async () => {
+      const fresh = (await knowledgeAction(c, incoming, { action: "saveKnowledge", knowledge: journal }))!;
+      await adminAction(c, administrator, { action: "updateMember", id: incoming.id, positionId: marketing.id, termId: newTerm.id });
+      const updated = await member(c, club.id, incoming.user_id);
+      strict.notEqual(updated.id, incoming.id);
+      strict.equal((await workspaceData(c, club.id, incoming.user_id)).knowledge.length, 0);
+      await denied(c, () => knowledgeAction(c, updated, { action: "saveKnowledge", id: fresh, knowledge: journal }), 403);
+      const original = (await c.query("SELECT position_id,term_id FROM cl_knowledge WHERE id=$1", [fresh])).rows[0];
+      strict.equal(original.position_id, finance.id);
+      strict.equal(original.term_id, newTerm.id);
+    });
+    await t.test("The last administrator cannot leave; transfer makes a safe departure possible", async () => {
+      await denied(c, () => adminAction(c, administrator, { action: "leaveClub" }), 409);
+      await adminAction(c, administrator, { action: "transferAdmin", id: cofinance.id });
+      const now = await member(c, club.id, administrator.user_id);
+      strict.equal(now.is_admin, false);
+      await adminAction(c, now, { action: "leaveClub" });
+      strict.equal((await member(c, club.id, cofinance.user_id)).is_admin, true);
+      strict.equal((await c.query("SELECT count(*)::int AS n FROM cl_votes WHERE proposal_id=$1", [proposalId])).rows[0].n, 4);
+    });
+  } finally {
+    await c.query("ROLLBACK");
+    c.release();
+    await pool.end();
+  }
+});
+async function denied(c: Connection, fn: () => Promise<unknown>, expected: string | number) {
+  await c.query("SAVEPOINT expected_failure");
+  try {
+    await strict.rejects(fn, (err: any) => (err.status ?? err.code) === expected);
+  } finally {
+    await c.query("ROLLBACK TO SAVEPOINT expected_failure");
+    await c.query("RELEASE SAVEPOINT expected_failure");
+  }
+}
