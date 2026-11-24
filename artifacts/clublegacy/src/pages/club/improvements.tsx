@@ -62,7 +62,7 @@ function Detail({ ws, p, onClose }: { ws: Workspace; p: Proposal; onClose: () =>
           </div>
         </div>
       )}
-      {p.status === "open" && !p.canVote && !p.myVote && <p className="text-sm text-muted-foreground">You aren't eligible to vote on this proposal (only executives active when voting opened can).</p>}
+      {p.status === "open" && !p.canVote && !p.myVote && <p className="text-sm text-muted-foreground">Voters are the approved, active club members when this proposal opened. The list is fixed, regardless of position; requests approved afterward aren't added.</p>}
       {isAdmin && p.status === "open" && <Button variant="outline" onClick={() => setCloseOpen(true)} data-testid="button-close-voting">Close voting</Button>}
       {(p.status === "implemented" || p.status === "not_implemented") && (
         <div className="rounded-xl border bg-secondary/50 p-4 text-sm">
@@ -114,7 +114,7 @@ function Improvements({ ws }: { ws: Workspace }) {
   };
   return (
     <>
-      <PageHeader eyebrow="Process Improvements" title="Change how the club works" description="Proposals are visible to every active executive. Each eligible member votes once; results are advisory."
+      <PageHeader eyebrow="Process Improvements" title="Change how the club works" description="Proposals are visible to club members. Every approved member with an active membership when the proposal opens can vote once, regardless of position. Voters are fixed when voting opens; results are advisory."
         actions={<Button onClick={() => setCreating(true)} data-testid="button-create-proposal"><Plus /> Create Proposal</Button>} />
       <Tabs value={tab} onValueChange={setTab} className="mb-5"><TabsList><TabsTrigger value="open" data-testid="tab-open">Open ({ws.proposals.filter((p) => p.status === "open").length})</TabsTrigger><TabsTrigger value="history" data-testid="tab-history">History ({ws.proposals.filter((p) => p.status !== "open").length})</TabsTrigger></TabsList></Tabs>
       {!list.length ? (

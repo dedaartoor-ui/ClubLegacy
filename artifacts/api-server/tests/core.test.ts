@@ -121,11 +121,17 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
       await denied(c, () => knowledgeAction(c, incoming, { action: "deleteKnowledge", id: journalId }), 403);
     });
     let proposalId = "";
+    let generalVoter: Awaited<ReturnType<typeof user>>;
+    let generalVoterId = "";
     await t.test("Proposals snapshot eligible users and prevent duplicate and late-joiner votes", async () => {
+      const generalPosition = await ensurePosition(c, club.id, "General Member");
+      generalVoter = await user("General Member", generalPosition.id, newTerm.id);
+      generalVoterId = generalVoter.user_id;
       proposalId = (await proposalAction(c, incoming, { action: "createProposal", proposal: {
         title: "Improve receipts", currentPractice: "Spreadsheets", reason: "Missing receipts",
         replacement: "A submission form", benefits: "Consistent records",
       } }))!;
+      strict.equal((await c.query("SELECT id FROM cl_eligibility WHERE proposal_id=$1 AND user_id=$2", [proposalId, generalVoterId])).rowCount, 1);
       await proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "support" });
       await denied(c, () => proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "oppose" }), "23505");
       const late = await user("Late Executive", finance.id, newTerm.id);
@@ -137,6 +143,7 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
       await proposalAction(c, administrator, { action: "vote", id: proposalId, choice: "support" });
       await proposalAction(c, cofinance, { action: "vote", id: proposalId, choice: "abstain" });
       await proposalAction(c, marketer, { action: "vote", id: proposalId, choice: "oppose" });
+      await proposalAction(c, generalVoter, { action: "vote", id: proposalId, choice: "support" });
       strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [proposalId])).rows[0].status, "supported");
       await denied(c, () => proposalAction(c, administrator, { action: "vote", id: proposalId, choice: "support" }), 409);
       await proposalAction(c, administrator, { action: "recordDecision", id: proposalId, decision: "implemented", notes: "Adopted by the club", implementationDate: "2026-11-23" });
@@ -175,7 +182,7 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
       strict.equal(now.is_admin, false);
       await adminAction(c, now, { action: "leaveClub" });
       strict.equal((await member(c, club.id, cofinance.user_id)).is_admin, true);
-      strict.equal((await c.query("SELECT count(*)::int AS n FROM cl_votes WHERE proposal_id=$1", [proposalId])).rows[0].n, 4);
+      strict.equal((await c.query("SELECT count(*)::int AS n FROM cl_votes WHERE proposal_id=$1", [proposalId])).rows[0].n, 5);
     });
     await t.test("A president joining after publication receives a same-term predecessor's checklist", async () => {
       const predecessor = await user("Previous President", president.id, newTerm.id);
