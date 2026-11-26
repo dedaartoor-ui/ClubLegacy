@@ -290,6 +290,7 @@ export const GetWorkspaceResponse = zod.object({
   "oppose": zod.int(),
   "abstain": zod.int(),
   "eligibleCount": zod.int(),
+  "voterPositions": zod.array(zod.string()).optional(),
   "canVote": zod.boolean(),
   "myVote": zod.string().optional(),
   "notes": zod.string(),
@@ -376,6 +377,8 @@ export const performClubActionBodyProposalBenefitsMax = 10000;
 
 export const performClubActionBodyTaskIdMax = 100;
 
+export const performClubActionBodyVoterPositionIdsMax = 50;
+
 export const performClubActionBodyNotesMax = 4000;
 
 export const performClubActionBodyNameMax = 150;
@@ -420,6 +423,7 @@ export const PerformClubActionBody = zod.object({
   "benefits": zod.string().min(1).max(performClubActionBodyProposalBenefitsMax)
 }).optional(),
   "taskId": zod.string().max(performClubActionBodyTaskIdMax).optional(),
+  "voterPositionIds": zod.array(zod.uuid()).min(1).max(performClubActionBodyVoterPositionIdsMax).optional(),
   "completed": zod.boolean().optional(),
   "choice": zod.enum(['support', 'oppose', 'abstain']).optional(),
   "decision": zod.enum(['implemented', 'not_implemented']).optional(),

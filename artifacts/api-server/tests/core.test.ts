@@ -123,15 +123,18 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
     let proposalId = "";
     let generalVoter: Awaited<ReturnType<typeof user>>;
     let generalVoterId = "";
+    let generalPositionId = "";
     await t.test("Proposals snapshot eligible users and prevent duplicate and late-joiner votes", async () => {
       const generalPosition = await ensurePosition(c, club.id, "General Member");
+      generalPositionId = generalPosition.id;
       generalVoter = await user("General Member", generalPosition.id, newTerm.id);
       generalVoterId = generalVoter.user_id;
       proposalId = (await proposalAction(c, incoming, { action: "createProposal", proposal: {
         title: "Improve receipts", currentPractice: "Spreadsheets", reason: "Missing receipts",
         replacement: "A submission form", benefits: "Consistent records",
-      } }))!;
+      }, voterPositionIds: [finance.id, president.id, marketing.id, generalPosition.id] }))!;
       strict.equal((await c.query("SELECT id FROM cl_eligibility WHERE proposal_id=$1 AND user_id=$2", [proposalId, generalVoterId])).rowCount, 1);
+      strict.deepEqual((await c.query("SELECT content->'voterPositions' AS positions FROM cl_proposals WHERE id=$1", [proposalId])).rows[0].positions, ["VP Finance", "President", "VP Marketing", "General Member"]);
       await proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "support" });
       await denied(c, () => proposalAction(c, incoming, { action: "vote", id: proposalId, choice: "oppose" }), "23505");
       const late = await user("Late Executive", finance.id, newTerm.id);
@@ -152,17 +155,29 @@ test("ClubLegacy requirements: permissions, history, handover, onboarding, votin
     await t.test("Admin closure supports ties and results do not alter procedures", async () => {
       const id = (await proposalAction(c, administrator, { action: "createProposal", proposal: {
         title: "A tie", currentPractice: "Current", reason: "Reason", replacement: "New", benefits: "Benefits",
-      } }))!;
+      }, voterPositionIds: [finance.id, president.id, marketing.id, generalPositionId] }))!;
       await proposalAction(c, incoming, { action: "vote", id, choice: "abstain" });
       await proposalAction(c, administrator, { action: "closeVoting", id });
       strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [id])).rows[0].status, "tied");
       await denied(c, () => proposalAction(c, administrator, { action: "recordDecision", id, decision: "implemented" }), 409);
       const opposed = (await proposalAction(c, administrator, { action: "createProposal", proposal: {
         title: "An opposed proposal", currentPractice: "Current", reason: "Reason", replacement: "New", benefits: "Benefits",
-      } }))!;
+      }, voterPositionIds: [finance.id, president.id, marketing.id, generalPositionId] }))!;
       await proposalAction(c, incoming, { action: "vote", id: opposed, choice: "oppose" });
       await proposalAction(c, administrator, { action: "closeVoting", id: opposed });
       strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [opposed])).rows[0].status, "opposed");
+    });
+    await t.test("Creators choose the eligible positions and other positions cannot vote", async () => {
+      const selected = (await proposalAction(c, administrator, { action: "createProposal", proposal: {
+        title: "President decision", currentPractice: "Current", reason: "Reason", replacement: "New", benefits: "Benefits",
+      }, voterPositionIds: [president.id] }))!;
+      const voters = (await c.query("SELECT user_id FROM cl_eligibility WHERE proposal_id=$1", [selected])).rows.map(row => row.user_id);
+      strict.deepEqual(voters, [administrator.user_id]);
+      const storedPositions = (await c.query("SELECT content->'voterPositions' AS positions FROM cl_proposals WHERE id=$1", [selected])).rows[0].positions;
+      strict.deepEqual(storedPositions, ["President"]);
+      await denied(c, () => proposalAction(c, incoming, { action: "vote", id: selected, choice: "support" }), 403);
+      await proposalAction(c, administrator, { action: "vote", id: selected, choice: "oppose" });
+      strict.equal((await c.query("SELECT status FROM cl_proposals WHERE id=$1", [selected])).rows[0].status, "opposed");
     });
     await t.test("Reassignments archive old authoring rights and freeze original position and term", async () => {
       const fresh = (await knowledgeAction(c, incoming, { action: "saveKnowledge", knowledge: journal }))!;

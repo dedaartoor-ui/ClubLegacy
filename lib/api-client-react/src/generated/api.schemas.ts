@@ -254,6 +254,7 @@ export type Proposal = ProposalInput & {
   oppose: number;
   abstain: number;
   eligibleCount: number;
+  voterPositions?: string[];
   canVote: boolean;
   myVote?: string;
   notes: string;
@@ -334,6 +335,11 @@ export interface ClubAction {
   proposal?: ProposalInput;
   /** @maxLength 100 */
   taskId?: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  voterPositionIds?: string[];
   completed?: boolean;
   choice?: ClubActionChoice;
   decision?: ClubActionDecision;

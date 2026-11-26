@@ -27,7 +27,7 @@ If no handover exists, the rest of the app remains usable. Explore the library a
 
 ## Proposals
 
-Any approved active executive can propose a replacement for an existing practice. All active club executives at opening become eligible voters.
+Any approved active executive can propose a replacement for an existing practice and select one or more voting positions. Approved active members holding those positions when the proposal opens become the frozen eligible voter list.
 
 Support, Oppose, and Abstain are final submissions. Abstentions count as participation, not as support or opposition. A proposal closes after everyone eligible has voted, or an administrator closes it manually. Support versus Oppose determines the advisory result; no quorum is required.
 

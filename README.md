@@ -79,7 +79,7 @@ See [Architecture](docs/architecture.md), [User workflows](docs/workflows.md), a
 - Reassigning a position or term creates a new membership assignment. Existing knowledge keeps the original assignment.
 - Ending a term is explicit, not inferred from the current calendar date. Clubs have different academic calendars.
 - Onboarding takes a snapshot of the latest published handover from a preceding term when an executive is approved. Revisions do not unexpectedly change assigned tasks or erase progress.
-- Voting eligibility is captured when a proposal opens. Only currently active members from that snapshot can vote; later joiners cannot. An admin may close a proposal if departed members leave it incomplete.
+- The proposer selects one or more positions for each proposal. Eligible members holding those positions are captured when it opens; later joiners cannot vote. An admin may close a proposal if a selected voter leaves before voting.
 - Votes are immutable, including after an executive leaves. Outcomes are advisory.
 
 ## Known limitations and release verification

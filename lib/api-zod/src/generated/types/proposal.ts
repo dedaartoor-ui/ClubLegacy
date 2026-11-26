@@ -18,6 +18,7 @@ export type Proposal = ProposalInput & {
   oppose: number;
   abstain: number;
   eligibleCount: number;
+  voterPositions?: string[];
   canVote: boolean;
   myVote?: string;
   notes: string;

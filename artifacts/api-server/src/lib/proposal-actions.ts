@@ -12,13 +12,25 @@ export async function proposalAction(c: Connection, m: Record<string, any>, acti
   if (action.action === "createProposal") {
     assert(action.proposal, 400, "Proposal content is required.");
     for (const [key, value] of Object.entries(action.proposal)) textRequired(value, key);
+    const voterPositionIds = action.voterPositionIds;
+    assert(Array.isArray(voterPositionIds) && voterPositionIds.length > 0, 400, "Select at least one position that can vote.");
+    assert(new Set(voterPositionIds).size === voterPositionIds.length, 400, "Each voting position can only be selected once.");
+    const positions = (await c.query(
+      "SELECT id,name FROM cl_positions WHERE club_id=$1 AND active=true AND id=ANY($2::uuid[])",
+      [m.club_id, voterPositionIds],
+    )).rows;
+    assert(positions.length === voterPositionIds.length, 400, "Choose active positions from this club.");
+    const positionNames = new Map(positions.map(position => [position.id, position.name]));
+    const voterPositionNames = voterPositionIds.map(id => positionNames.get(id)!);
     const p = (await c.query(
       "INSERT INTO cl_proposals(club_id,author_id,position_id,content) VALUES($1,$2,$3,$4) RETURNING id",
-      [m.club_id, m.user_id, m.position_id, JSON.stringify(action.proposal)])).rows[0];
-    await c.query(
+      [m.club_id, m.user_id, m.position_id, JSON.stringify({ ...action.proposal, voterPositions: voterPositionNames })])).rows[0];
+    const eligible = await c.query(
       `INSERT INTO cl_eligibility(proposal_id,user_id,membership_id)
        SELECT $1,m.user_id,m.id FROM cl_memberships m JOIN cl_terms t ON t.id=m.term_id
-       WHERE m.club_id=$2 AND m.status='active' AND t.active`, [p.id, m.club_id]);
+       WHERE m.club_id=$2 AND m.status='active' AND t.active
+       AND m.position_id=ANY($3::uuid[])`, [p.id, m.club_id, voterPositionIds]);
+    assert(eligible.rowCount, 400, "The selected positions have no active members who can vote.");
     return p.id;
   }
   if (!["vote", "closeVoting", "recordDecision"].includes(action.action)) return undefined;

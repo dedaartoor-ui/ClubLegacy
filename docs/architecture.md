@@ -28,7 +28,7 @@ Every private request checks the authenticated provider identity, current approv
 
 Knowledge and handover edits require the original active membership assignment. Reassignment archives the previous assignment rather than changing its position or term. Administrators cannot edit somebody else's content or read unrelated role content.
 
-All club mutations lock the club row inside a transaction before rechecking authorization. This serializes approval, departures, transfers, eligibility snapshots, and voting closure. It avoids last-admin races and late eligibility changes. Read workspaces use a repeatable-read snapshot.
+All club mutations lock the club row inside a transaction before rechecking authorization. This serializes approval, departures, transfers, position-based eligibility snapshots, and voting closure. It avoids last-admin races and late eligibility changes. Read workspaces use a repeatable-read snapshot.
 
 Database uniqueness prevents duplicate active/pending membership requests and duplicate user votes. Check constraints restrict state and vote values. SQL values are parameterized, browser cross-site writes are rejected, API errors omit internal details, and private responses disable caching.
 

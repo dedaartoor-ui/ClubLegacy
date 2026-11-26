@@ -21,6 +21,11 @@ export interface ClubAction {
   proposal?: ProposalInput;
   /** @maxLength 100 */
   taskId?: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  voterPositionIds?: string[];
   completed?: boolean;
   choice?: ClubActionChoice;
   decision?: ClubActionDecision;

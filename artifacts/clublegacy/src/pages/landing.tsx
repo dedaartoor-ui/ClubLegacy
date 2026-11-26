@@ -8,7 +8,7 @@ const steps = [
   { n: "01", t: "Record as you go", d: "Write a Learning Journal the week something goes wrong, or right. Keep an Ongoing Task Guide for the jobs you repeat every term." },
   { n: "02", t: "Prepare the handover", d: "Before your term ends, build a checklist for whoever takes your seat, linked to the entries that explain each task." },
   { n: "03", t: "Onboard with context", d: "Your successor is approved into your position and finds your checklist waiting, with their own progress saved." },
-  { n: "04", t: "Improve together", d: "Any executive can propose changing how the club works. Everyone active votes once. The decision is recorded for the next team." },
+  { n: "04", t: "Improve together", d: "Any executive can propose changing how the club works and choose which positions can vote. Eligible voters are recorded when voting opens." },
 ];
 
 export default function Landing() {
