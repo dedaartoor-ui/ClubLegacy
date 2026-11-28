@@ -121,13 +121,12 @@ docs/                   Architecture, API, privacy, workflows, testing and deplo
 - Only an administrator can permanently delete a club, after confirming its exact name. This removes club-owned data, not user accounts or data in other clubs.
 - Votes are immutable, including after an executive leaves. Outcomes are advisory.
 
-## Known limitations and release verification
+## Known limitations 
 
-- Browser sign-up, email verification, and multi-account signed-in flows require a real Clerk session; service-level tests do not replace those checks.
-- Team member names have not been supplied; the project team should add its credits here.
-- There is no bulk import/export or file attachment system.
-- Published handovers cannot be unpublished. Deleting knowledge referenced by a handover or onboarding assignment is blocked to preserve references.
-- Used executive positions retain their historical names; retire and replace them rather than relabeling past knowledge.
+- User authentication and multi-account workflows require an active Clerk session for testing.
+- Bulk data import, export, and file attachments are not currently supported.
+- Published handovers cannot be unpublished, and knowledge linked to onboarding tasks cannot be deleted to preserve existing records.
+- Previously used executive positions retain their original names to maintain the accuracy of historical records.
 
 ## AI-assisted development and team
 
