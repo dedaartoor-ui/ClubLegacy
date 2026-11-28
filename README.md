@@ -124,7 +124,6 @@ docs/                   Architecture, API, privacy, workflows, testing and deplo
 ## Known limitations and release verification
 
 - Browser sign-up, email verification, and multi-account signed-in flows require a real Clerk session; service-level tests do not replace those checks.
-- This workspace has not pushed the project to a public GitHub repository or published a production deployment.
 - Team member names have not been supplied; the project team should add its credits here.
 - There is no bulk import/export or file attachment system.
 - Published handovers cannot be unpublished. Deleting knowledge referenced by a handover or onboarding assignment is blocked to preserve references.
@@ -134,7 +133,7 @@ docs/                   Architecture, API, privacy, workflows, testing and deplo
 
 Developed with **Replit Agent** assistance for implementation, API contracts, interface design, documentation, and service tests. The project team remains responsible for reviewing the code and academic submission.
 
-**Team members:** to be supplied by the project team.
+**Team members:** Dedaar Toor, Krisha Dhawan, Gurmanveer Warring, Jasman Grewal, and Anand Ankhbayar
 
 ## License
 
