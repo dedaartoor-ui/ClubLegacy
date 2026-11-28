@@ -132,6 +132,8 @@ docs/                   Architecture, API, privacy, workflows, testing and deplo
 
 Developed with **Replit Agent** assistance for implementation, API contracts, interface design, documentation, and service tests. The project team remains responsible for reviewing the code and academic submission.
 
+ClubLegacy was developed as part of ENTI 333 (Fall 2026) at the University of Calgary.
+
 **Team members:** Dedaar Toor, Krisha Dhawan, Gurmanveer Warring, Jasman Grewal, and Anand Ankhbayar
 
 ## License
