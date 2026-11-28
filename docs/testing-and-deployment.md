@@ -49,6 +49,6 @@ After publication, repeat the browser release checklist against the published UR
 
 ## GitHub preparation
 
-The repository contains source, schemas, API contracts, documentation, and the approved MIT license. Add team member credits before submission.
+The repository contains source, schemas, API contracts, documentation, and the approved MIT license.
 
 Connect the intended GitHub account/repository through the workspace's version control flow and inspect staged changes before the initial public push. Run the checklist in [Security, privacy, and repository hygiene](security-and-privacy.md) against both the working tree and all history. Do not include `.env` files, secrets, private fixtures, generated test bundles, uploads, or database exports. GitHub connection and publication are owner-controlled actions, not automatic effects of building the app.
