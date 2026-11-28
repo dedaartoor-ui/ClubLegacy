@@ -9,14 +9,14 @@ The OpenAPI document is the contract for typed React Query hooks and Zod request
 ### Relational model
 
 - **Users**: provider identity, display name, email.
-- **Clubs**: private organizational workspace.
+- **Clubs**: organizational workspace with searchable name and university.
 - **Positions / terms**: club-owned role identifiers and ordered term labels.
 - **Memberships**: user, club, position, term, approval status, administrator permission.
 - **Knowledge**: immutable author/club/position/term/assignment association and validated journal or guide content.
 - **Handovers**: original assignment, draft/published state and ordered checklist content.
 - **Onboarding**: membership-specific assignment, published checklist snapshot, completed task identifiers.
-- **Proposals**: club-wide improvement content and advisory outcome.
-- **Eligibility**: immutable per-proposal user snapshot.
+- **Proposals**: improvement content, selected voting positions, and advisory outcome.
+- **Eligibility**: immutable per-proposal snapshot of approved active users in the selected positions.
 - **Votes**: one immutable vote per user and proposal, enforced by a unique constraint.
 - **Decisions**: administrator implementation record with notes and calendar date.
 
@@ -38,15 +38,17 @@ Database uniqueness prevents duplicate active/pending membership requests and du
 2. **Membership assignments are historical identities.** A position change must never rewrite who authored historical knowledge.
 3. **Onboarding snapshots published handovers.** Editing an outgoing checklist must not delete an incoming executive's completion history.
 4. **Terms end explicitly.** Academic calendars differ; a year label is insufficient to infer the exact final day.
-5. **Vote eligibility snapshots users, not head counts.** Later members cannot vote in a proposal that opened before they joined; a role change does not grant a second vote.
+5. **Vote eligibility snapshots users, not head counts.** The proposer selects positions; only active members in those positions at opening enter the frozen voter roster. Later members cannot join an open vote.
 6. **No sample private data or authentication bypass.** New clubs begin with truthful empty states and real user-created records.
+7. **Club deletion is explicit and scoped.** An administrator confirms the exact club name; dependent club data is removed without deleting shared user accounts.
 
 ## Phased development and verification
 
 1. **Authentication and workspaces:** Clerk, profile, club creation/search/join, approval, positions, terms. Verify pending and cross-club denial and duplicate requests.
 2. **Knowledge:** distinct journals/guides, ordered steps, editable own records, role-only library and historical preservation. Verify authoring and role boundaries.
-3. **Onboarding:** handover draft/publication, predecessor selection, assignments and individual completion. Verify two successors and revision stability.
-4. **Improvements:** proposals, eligibility snapshots, one-time votes, automatic/admin closure, calculations and implementation history. Verify ties, abstentions, opposition, duplicate votes and late joiners.
-5. **Finalization:** responsive UI, documentation, approved MIT license, type checks, service tests and deployment preparation.
+3. **Onboarding:** handover draft/publication, predecessor selection across terms, assignments and individual completion. Verify two successors and revision stability.
+4. **Improvements:** proposer-selected position eligibility, one-time votes, automatic/admin closure, calculations and implementation history. Verify selected/unselected positions, ties, abstentions, opposition, duplicates and late joiners.
+5. **Membership and transitions:** request withdrawal, former-member visibility, club deletion safeguards, reassignment, administrator transfer and history preservation.
+6. **Finalization:** responsive UI, documentation, approved MIT license, type checks, service tests and deployment preparation.
 
 The automated database suite runs the key phases sequentially in a transaction that is rolled back. Signed-in browser verification and published-environment verification remain separate release checks.

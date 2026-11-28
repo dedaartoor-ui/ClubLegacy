@@ -5,14 +5,17 @@ dist
 tmp
 out-tsc
 *.tsbuildinfo
+.turbo
+.vite
+.next
 .expo
 .expo-shared
-.next
-.turbo
 .svelte-kit
 .nuxt
 .output
 .vercel
+/coverage/
+**/generated-artifacts/
 
 # dependencies
 node_modules
@@ -36,12 +39,46 @@ node_modules
 # misc
 /.sass-cache
 /connect.lock
-/coverage
 /libpeerconnection.log
 npm-debug.log
 yarn-error.log
 testem.log
 /typings
+*.log
+
+# Local secrets and cryptographic material. Keep real values in the platform's
+# secret manager; commit only a reviewed template with placeholder values.
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials*.json
+service-account*.json
+
+# Local databases, exports, and user-provided uploads
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*-dump.sql
+/database-dumps/
+/backups/
+/exports/
+/uploads/
+/attached_assets/
 
 # System Files
 .DS_Store
@@ -53,7 +90,5 @@ Thumbs.db
 # Replit
 .cache/
 .local/
-**/generated-artifacts/
-.env
-.env.*
-!.env.example
+.agents/
+.conversation/
